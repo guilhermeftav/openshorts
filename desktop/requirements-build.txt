@@ -1,3 +1,4 @@
-# Dependências apenas para GERAR o executável (o programa em si usa
-# somente a biblioteca padrão do Python — nada para instalar).
+# Dependências apenas para GERAR e RODAR o programa de desktop.
+# A conversa com o servidor (api_client.py) usa só a biblioteca padrão.
+customtkinter>=5.2
 pyinstaller>=6.0

@@ -23,17 +23,17 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo  Instalando o empacotador (PyInstaller)...
-python -m pip install --upgrade pyinstaller
+echo  Instalando as bibliotecas (visual + empacotador)...
+python -m pip install --upgrade pyinstaller customtkinter
 if errorlevel 1 (
-    echo  [ERRO] Nao consegui instalar o PyInstaller. Verifique sua internet.
+    echo  [ERRO] Nao consegui instalar as bibliotecas. Verifique sua internet.
     pause
     exit /b 1
 )
 
 echo.
 echo  Gerando o executavel... (pode levar 1-2 minutos)
-python -m PyInstaller --onefile --windowed --name OpenShortsPT --add-data "..\demo-openshorts.mp4;." openshorts_desktop.py
+python -m PyInstaller --onefile --windowed --name OpenShortsPT --collect-all customtkinter --add-data "..\demo-openshorts.mp4;." openshorts_desktop.py
 if errorlevel 1 (
     echo  [ERRO] A geracao falhou. Veja as mensagens acima.
     pause

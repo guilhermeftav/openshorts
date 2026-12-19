@@ -4,11 +4,12 @@
 set -e
 cd "$(dirname "$0")"
 
-echo "Instalando o empacotador (PyInstaller)..."
-python3 -m pip install --upgrade pyinstaller
+echo "Instalando as bibliotecas (visual + empacotador)..."
+python3 -m pip install --upgrade pyinstaller customtkinter
 
 echo "Gerando o executável..."
 python3 -m PyInstaller --onefile --windowed --name OpenShortsPT \
+  --collect-all customtkinter \
   --add-data "../demo-openshorts.mp4:." openshorts_desktop.py
 
 echo ""
