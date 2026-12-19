@@ -283,6 +283,24 @@ def whisper_cpu_threads():
 from contextlib import contextmanager
 
 
+def _hf_constants():
+    """Locate (importing if needed) ``huggingface_hub.constants``.
+
+    Must run BEFORE any ``HF_HUB_OFFLINE`` env change: constants.py evaluates
+    the variable at import time, so importing it after the env was switched
+    on latches ``True`` and the later "restore" keeps offline mode stuck for
+    the whole process (huggingface_hub 2.x loads this module lazily — a bare
+    ``import huggingface_hub`` does not pull it in).
+    """
+    hfc = sys.modules.get("huggingface_hub.constants")
+    if hfc is None:
+        try:
+            import huggingface_hub.constants as hfc
+        except Exception:
+            hfc = None
+    return hfc
+
+
 @contextmanager
 def _hf_offline():
     """Temporarily force HuggingFace Hub offline mode (env + cached constant).
@@ -292,14 +310,9 @@ def _hf_offline():
     no effect. Patching both avoids per-file ETag round-trips on cached models
     without changing any model constructor signature.
     """
+    hfc = _hf_constants()  # import FIRST, then switch the env (see above)
     prev_env = os.environ.get("HF_HUB_OFFLINE")
     os.environ["HF_HUB_OFFLINE"] = "1"
-    hfc = sys.modules.get("huggingface_hub.constants")
-    if hfc is None:
-        try:
-            import huggingface_hub.constants as hfc
-        except Exception:
-            hfc = None
     prev_const = getattr(hfc, "HF_HUB_OFFLINE", None) if hfc is not None else None
     if hfc is not None:
         hfc.HF_HUB_OFFLINE = True
@@ -309,6 +322,29 @@ def _hf_offline():
         if prev_env is None:
             os.environ.pop("HF_HUB_OFFLINE", None)
         else:
+            os.environ["HF_HUB_OFFLINE"] = prev_env
+        if hfc is not None and prev_const is not None:
+            hfc.HF_HUB_OFFLINE = prev_const
+
+
+@contextmanager
+def _hf_online():
+    """Force HuggingFace Hub ONLINE mode (network allowed) for one block.
+
+    Used by the download fallback: if the model is not cached yet, the retry
+    must reach huggingface.co no matter what a previous offline context (or
+    an HF_HUB_OFFLINE=1 environment) left behind.
+    """
+    hfc = _hf_constants()
+    prev_env = os.environ.get("HF_HUB_OFFLINE")
+    prev_const = getattr(hfc, "HF_HUB_OFFLINE", None) if hfc is not None else None
+    os.environ.pop("HF_HUB_OFFLINE", None)
+    if hfc is not None:
+        hfc.HF_HUB_OFFLINE = False
+    try:
+        yield
+    finally:
+        if prev_env is not None:
             os.environ["HF_HUB_OFFLINE"] = prev_env
         if hfc is not None and prev_const is not None:
             hfc.HF_HUB_OFFLINE = prev_const
@@ -335,8 +371,11 @@ def _get_whisper_model():
                     _whisper_model = WhisperModel(key[0], device=key[1], compute_type=key[2],
                                                   **kwargs)
             except Exception:
-                _whisper_model = WhisperModel(key[0], device=key[1], compute_type=key[2],
-                                              **kwargs)
+                # Not cached yet: retry WITH network, forcing online mode so a
+                # latched offline flag can never block the download.
+                with _hf_online():
+                    _whisper_model = WhisperModel(key[0], device=key[1], compute_type=key[2],
+                                                  **kwargs)
             _whisper_key = key
     return _whisper_model, cfg["device"]
 
