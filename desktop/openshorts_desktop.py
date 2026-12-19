@@ -502,13 +502,37 @@ class App:
         self._definir_status("iniciando servidor…", AVISO)
 
         def trabalho():
+            # 1) O Docker Desktop está aberto e respondendo?
+            try:
+                info = subprocess.run(["docker", "info"], capture_output=True, text=True, timeout=30)
+                if info.returncode != 0:
+                    self.fila.put(("servidor_erro",
+                                   "O Docker Desktop não está rodando.\n\n"
+                                   "Abra o Docker Desktop, aguarde o ícone da baleia ficar "
+                                   "estável (\"Docker Desktop is running\") e clique em "
+                                   "\"Iniciar servidor\" de novo."))
+                    return
+            except FileNotFoundError:
+                self.fila.put(("servidor_erro", "O Docker não foi encontrado. Instale o Docker Desktop "
+                                                "(docker.com) e tente de novo."))
+                return
+            except Exception as e:
+                self.fila.put(("servidor_erro", "Não consegui falar com o Docker: %s" % e))
+                return
+            # 2) Sobe os containers (a primeira vez baixa e compila tudo: demora)
             try:
                 proc = subprocess.Popen(["docker", "compose", "up", "-d", "--build"],
                                         cwd=pasta, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True)
-                saida, _ = proc.communicate(timeout=600)
+                saida, _ = proc.communicate(timeout=1800)
                 if proc.returncode != 0:
-                    self.fila.put(("servidor_erro", "O Docker retornou erro:\n" + (saida or "")[-1500:]))
+                    dica = ("\n\nDica: rode \"docker compose up --build\" no terminal, na pasta "
+                           "do repositório, para ver o erro completo. Se o erro for "
+                           "\"failed to execute bake\", feche o Docker Desktop, rode "
+                           "\"wsl --shutdown\" no PowerShell, reabra o Docker Desktop "
+                           "e tente de novo. Verifique também se há pelo menos 20 GB "
+                           "livres no disco C:.")
+                    self.fila.put(("servidor_erro", "O Docker retornou erro:\n" + (saida or "")[-2000:] + dica))
                     return
             except FileNotFoundError:
                 self.fila.put(("servidor_erro", "O Docker não foi encontrado. Abra o Docker Desktop e tente de novo."))
