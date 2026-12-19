@@ -100,8 +100,12 @@ def _multipart(campos):
 
 
 class ClienteOpenShorts:
+    # Endereço padrão: o backend do Docker publica a porta 8000
+    PADRAO_API = "http://localhost:8000"
+
     def __init__(self, api_base="", chave_gemini="", chave_upload_post="", timeout=120):
-        self.api_base = (api_base or "").rstrip("/")
+        self.api_base = (api_base or "").strip() or self.PADRAO_API
+        self.api_base = self.api_base.rstrip("/")
         self.chave_gemini = (chave_gemini or "").strip()
         self.chave_upload_post = (chave_upload_post or "").strip()
         self.timeout = timeout
@@ -151,6 +155,8 @@ class ClienteOpenShorts:
             return True, "Servidor conectado!" + extra
         except ErroOpenShorts as e:
             return False, str(e)
+        except Exception as e:  # nunca derruba a thread que chama
+            return False, "Não consegui falar com o servidor: %s" % e
 
     def processar_arquivo(self, caminho_arquivo, opcoes):
         campos = dict(opcoes)
@@ -540,16 +546,36 @@ class App:
             except Exception as e:  # timeout ou outro erro
                 self.fila.put(("servidor_erro", "Não consegui iniciar o servidor: %s" % e))
                 return
-            # Aguarda o backend responder
-            cliente = self._cliente()
-            for _ in range(60):
-                ok, _msg = cliente.testar_conexao()
+            # Aguarda o backend responder (a primeira vez pode demorar alguns minutos)
+            try:
+                cliente = ClienteOpenShorts(self.api_base.get(), self.chave_gemini.get(),
+                                           self.chave_upload_post.get(), timeout=8)
+            except Exception:
+                cliente = self._cliente()
+            tempo_inicial = time.time()
+            ultimo_reporte = -60
+            while True:
+                try:
+                    ok, _msg = cliente.testar_conexao()
+                except Exception:
+                    ok = False
                 if ok:
                     self.fila.put(("conexao", True, "Servidor iniciado e conectado! 🎉"))
                     return
+                decorrido = int(time.time() - tempo_inicial)
+                if decorrido >= 300:  # 5 minutos
+                    break
+                if decorrido - ultimo_reporte >= 30:
+                    ultimo_reporte = decorrido
+                    self.fila.put(("servidor_espera",
+                                   "Servidor iniciado — aguardando ele ficar pronto… "
+                                   "(%ds de até 300s)" % decorrido))
                 time.sleep(2)
-            self.fila.put(("servidor_erro", "O Docker subiu, mas o servidor ainda não respondeu. "
-                                            "Aguarde mais um pouco e clique em Testar conexão."))
+            self.fila.put(("servidor_erro",
+                           "O Docker subiu, mas o servidor ainda não respondeu após 5 minutos.\n\n"
+                           "As imagens podem estar baixando ainda. Espere mais uns minutos e "
+                           "clique em \"Testar conexão\". Se persistir, abra o Docker Desktop "
+                           "e veja a aba \"Logs\" do container \"backend\"."))
         threading.Thread(target=trabalho, daemon=True).start()
 
     # ---- passo 2: vídeo (somente upload) -----------------------------------------
@@ -999,6 +1025,12 @@ class App:
                     self._definir_status("servidor não encontrado", ERRO)
                     if not self._demo_ativo():
                         self.banner.pack(fill="x", padx=16, pady=(6, 0))
+            elif tipo == "servidor_espera":
+                self._definir_status(msg[1], AVISO)
+                try:
+                    self.feedback_config.configure(text=msg[1])
+                except Exception:
+                    pass
             elif tipo == "servidor_erro":
                 self._definir_status("servidor não encontrado", ERRO)
                 self.feedback_config.configure(text="Erro ao iniciar: " + msg[1][:300])
