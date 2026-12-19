@@ -8,7 +8,7 @@ echo "Instalando as bibliotecas (visual + empacotador)..."
 python3 -m pip install --upgrade pyinstaller customtkinter
 
 echo "Gerando o executável..."
-python3 -m PyInstaller --onefile --windowed --name OpenShortsPT \
+python3 -m PyInstaller --clean --onefile --windowed --name OpenShortsPT \
   --collect-all customtkinter \
   --add-data "../demo-openshorts.mp4:." openshorts_desktop.py
 

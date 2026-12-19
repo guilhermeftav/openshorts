@@ -33,7 +33,7 @@ if errorlevel 1 (
 
 echo.
 echo  Gerando o executavel... (pode levar 1-2 minutos)
-python -m PyInstaller --onefile --windowed --name OpenShortsPT --collect-all customtkinter --add-data "..\demo-openshorts.mp4;." openshorts_desktop.py
+python -m PyInstaller --clean --onefile --windowed --name OpenShortsPT --collect-all customtkinter --add-data "..\demo-openshorts.mp4;." openshorts_desktop.py
 if errorlevel 1 (
     echo  [ERRO] A geracao falhou. Veja as mensagens acima.
     pause

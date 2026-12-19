@@ -77,8 +77,8 @@ o processamento com o vídeo de demonstração que já vem no repositório
 
 | Arquivo | O que é |
 |---|---|
-| `openshorts_desktop.py` | O programa (janela moderna, passos, botões) |
-| `api_client.py` | A conversa com o servidor (testável, sem interface) |
+| `openshorts_desktop.py` | O programa **inteiro em um único arquivo** (janela moderna + conversa com o servidor) — por isso o `.exe` nunca fica sem nenhuma parte |
+| `api_client.py` | Versão separada da conversa com o servidor (referência/testes; o programa não depende dela) |
 | `build-windows.bat` | **Duplo clique → gera `dist\OpenShortsPT.exe`** |
 | `build.sh` | Gera o programa no Mac/Linux |
 | `run-windows.bat` | Abre o programa sem empacotar (teste rápido) |
